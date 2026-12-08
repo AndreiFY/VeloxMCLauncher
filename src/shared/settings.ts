@@ -28,17 +28,26 @@ export const GameShape = z.object({
 
 export const DownloadsShape = z.object({ concurrency: z.number().int().min(1).max(16) })
 
+/** Azure application (client) ID for Microsoft sign-in. Public identifier, not a secret; must be approved by Mojang. */
+export const AccountsShape = z.object({
+  microsoftClientId: z
+    .string()
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, 'Expected an application (client) ID such as 00000000-0000-0000-0000-000000000000')
+    .nullable()
+})
+
 export const SETTING_SECTIONS = {
   appearance: AppearanceShape,
   java: JavaShape,
   game: GameShape,
-  downloads: DownloadsShape
+  downloads: DownloadsShape,
+  accounts: AccountsShape
 } as const
 
 export type SettingsSection = keyof typeof SETTING_SECTIONS
 
 export const SettingsSchema = z
-  .object({ appearance: AppearanceShape, java: JavaShape, game: GameShape, downloads: DownloadsShape })
+  .object({ appearance: AppearanceShape, java: JavaShape, game: GameShape, downloads: DownloadsShape, accounts: AccountsShape })
   .superRefine((s, ctx) => {
     if (s.java.minRamMb > s.java.maxRamMb) {
       ctx.addIssue({ code: 'custom', path: ['java', 'minRamMb'], message: 'Minimum memory cannot exceed maximum memory' })
@@ -50,7 +59,8 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: { accentPrimary: BRAND_COLORS.primary, accentSecondary: BRAND_COLORS.secondary },
   java: { path: null, minRamMb: 512, maxRamMb: 4096, jvmArgs: '' },
   game: { width: 854, height: 480, fullscreen: false },
-  downloads: { concurrency: 8 }
+  downloads: { concurrency: 8 },
+  accounts: { microsoftClientId: null }
 }
 
 export const SettingsPatchSchema = z
@@ -58,7 +68,8 @@ export const SettingsPatchSchema = z
     appearance: AppearanceShape.partial().strict(),
     java: JavaShape.partial().strict(),
     game: GameShape.partial().strict(),
-    downloads: DownloadsShape.partial().strict()
+    downloads: DownloadsShape.partial().strict(),
+    accounts: AccountsShape.partial().strict()
   })
   .partial()
   .strict()

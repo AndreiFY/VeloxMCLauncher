@@ -35,12 +35,10 @@ export class SettingsStore {
   update(patchInput: unknown): Settings {
     const patch: SettingsPatch = SettingsPatchSchema.parse(patchInput)
     const current = this.get()
-    const merged = {
-      appearance: { ...current.appearance, ...patch.appearance },
-      java: { ...current.java, ...patch.java },
-      game: { ...current.game, ...patch.game },
-      downloads: { ...current.downloads, ...patch.downloads }
-    }
+    // Generic over sections so a newly added section can never be forgotten here.
+    const merged = Object.fromEntries(
+      (Object.keys(SETTING_SECTIONS) as SettingsSection[]).map((k) => [k, { ...current[k], ...patch[k] }])
+    )
     const next = SettingsSchema.parse(merged)
 
     const upsert = this.db.prepare(
