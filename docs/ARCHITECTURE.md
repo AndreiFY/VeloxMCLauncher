@@ -51,6 +51,32 @@ tmp/ logs/
   A `BusyCheck` hook will block delete/clone while the game runs (wired in Phase 3).
 - **Composition root**: `src/main/services/index.ts`.
 
+## Minecraft engine (Phase 3)
+
+- **Library choice**: `@xmcl/core` **2.15.1**, pinned exactly. It parses version JSON (inheritance, platform
+  rules), builds launch arguments, extracts natives and links legacy assets. 2.16.x depends on
+  `@xmcl/unzip@2.2.0`, which was published with an uninstallable `workspace:^*` dependency. Re-evaluate later.
+  Downloading is NOT delegated to it: all files go through our `DownloadManager` (allowlist, hashes, resume).
+- **Manifest** (`minecraft/manifest.ts`): Mojang `version_manifest_v2`, schema-validated, cached in memory (10 min)
+  and on disk; falls back to the cache (flagged `stale`) when offline.
+- **Installer** (`minecraft/installer.ts`): one *job* per version: version JSON (sha1 from manifest) -> client jar,
+  libraries, asset index, logging config, then asset objects. Everything is sha1-verified and confined to the
+  shared directories. `.velox-installed` marker + `isInstalled()` (existence and size) is the cheap launch-time
+  check; running `install()` again is a full hash-verifying repair.
+- **Jobs** (`jobs/job-registry.ts`): a job shows as one row with aggregate bytes/files/speed/ETA; its thousands of
+  files are hidden `DownloadManager` tasks. Fail-fast on first error, cancel and retry supported, duplicate
+  requests join the running job.
+- **Java** (`java/`): preference order is user-configured path (must satisfy the version) -> Mojang managed runtime
+  for the exact component the version asks for (official per-file manifests; no archive extraction) -> suitable
+  system Java. Java <= 8-era versions only accept Java 8. Detection only ever executes a binary named `java`.
+  Mojang ships no runtime for Linux arm64; there the system Java path is the only option.
+- **Launch** (`launch/`): `LaunchService.play()` validates synchronously and prepares in the background;
+  `GameProcessManager` owns the process, a bounded console (5000 lines) and graceful-then-forced stop.
+  Natives are extracted per instance (`instances/<uuid>/natives`); libraries/assets are shared.
+- **Accounts**: only *offline* profiles exist so far (needed to launch). They are labelled as such everywhere and
+  use a locally derived UUID. Microsoft accounts are Phase 4.
+- **Loaders**: not implemented. Creating or launching a non-vanilla instance is refused with an explicit message.
+
 ## Status
 - Phase 1 foundation: done.
 - Phase 2 local infrastructure: done and tested (see below), except the items under "Not yet".
