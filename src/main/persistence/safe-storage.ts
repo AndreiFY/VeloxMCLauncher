@@ -20,6 +20,10 @@ export const electronSecretCrypto: SecretCrypto = {
     }
     return true
   },
-  encrypt: (plain) => safeStorage.encryptString(plain),
-  decrypt: (cipher) => safeStorage.decryptString(cipher)
+  // The sync encryptString/decryptString are deprecated in Electron 45; use the async API.
+  encrypt: (plain) => safeStorage.encryptStringAsync(plain),
+  decrypt: async (cipher) => {
+    const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(cipher)
+    return { plain: result, reEncrypt: shouldReEncrypt }
+  }
 }
