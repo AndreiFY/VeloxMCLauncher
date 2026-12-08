@@ -21,7 +21,7 @@ export interface JavaProbe {
 /** Parses the output of `java -XshowSettings:properties -version` (written to stderr). */
 export function parseJavaProperties(output: string): JavaProbe | null {
   const prop = (name: string): string | null => {
-    const m = new RegExp(`^\s*${name.replace('.', '\.')} = (.+)$`, 'm').exec(output)
+    const m = new RegExp('^\s*' + name.replace('.', '\.') + ' = (.+)$', 'm').exec(output)
     return m?.[1]?.trim() ?? null
   }
   const version = prop('java.version')
