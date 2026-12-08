@@ -51,11 +51,15 @@ export function registerDataHandlers(s: Services): () => void {
   handle('accounts:list', () => s.accounts.list())
   handle('accounts:createOffline', (input) => s.accounts.createOffline(input))
   handle('accounts:setActive', (id) => s.accounts.setActive(id))
-  handle('accounts:remove', (id) => s.accounts.remove(id))
+  handle('accounts:remove', (id) => s.microsoft.removeAccount(id)) // also deletes a Microsoft account's stored token
+  handle('accounts:microsoftStart', () => s.microsoft.begin())
+  handle('accounts:microsoftCancel', (id) => s.microsoft.cancel(id))
+  handle('accounts:skin', (id) => s.skins.dataUrl(id))
 
   const offs = [
     s.downloads.onChange(() => broadcast(EVENT_CHANNELS.downloadsChanged, merged())),
     s.jobs.onChange(() => broadcast(EVENT_CHANNELS.downloadsChanged, merged())),
+    s.microsoft.onSignIn((event) => broadcast(EVENT_CHANNELS.accountSignIn, event)),
     s.processes.onState((states) => broadcast(EVENT_CHANNELS.launchChanged, states)),
     s.processes.onLines((instanceId, lines) => broadcast(EVENT_CHANNELS.consoleLines, { instanceId, lines }))
   ]
