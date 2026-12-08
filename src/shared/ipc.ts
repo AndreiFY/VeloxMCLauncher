@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CreateOfflineAccountSchema, AccountSchema, type Account } from './accounts'
+import { CreateOfflineAccountSchema, AccountSchema, SignInStartSchema, type Account, type SignInEvent, type SignInStart } from './accounts'
 import { DownloadSnapshotSchema, type DownloadSnapshot } from './downloads'
 import { JavaInstallSchema, type JavaInstall } from './java'
 import { ConsoleLinesSchema, LaunchStateSchema, type ConsoleLines, type LaunchState } from './launch'
@@ -90,7 +90,10 @@ export const ipcContract = {
   'accounts:list': { input: z.undefined(), output: z.array(AccountSchema) },
   'accounts:createOffline': { input: CreateOfflineAccountSchema, output: AccountSchema },
   'accounts:setActive': { input: z.uuid(), output: z.void() },
-  'accounts:remove': { input: z.uuid(), output: z.void() }
+  'accounts:remove': { input: z.uuid(), output: z.void() },
+  'accounts:microsoftStart': { input: z.undefined(), output: SignInStartSchema },
+  'accounts:microsoftCancel': { input: z.uuid(), output: z.void() },
+  'accounts:skin': { input: z.uuid(), output: z.string().nullable() }
 } as const
 
 export { EVENT_CHANNELS } from './channels'
@@ -147,6 +150,12 @@ export interface VeloxApi {
     createOffline(username: string): Promise<Account>
     setActive(id: string): Promise<void>
     remove(id: string): Promise<void>
+    /** Begins a Microsoft device-code sign-in; the outcome arrives via onSignIn. */
+    microsoftStart(): Promise<SignInStart>
+    microsoftCancel(sessionId: string): Promise<void>
+    onSignIn(listener: (event: SignInEvent) => void): () => void
+    /** PNG data URL of the account's skin, or null when unavailable. */
+    skin(id: string): Promise<string | null>
   }
 }
 
