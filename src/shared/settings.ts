@@ -5,47 +5,40 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Expected a #RRGGBB color')
 /** Official VeloxMC brand colors: the defaults, always restorable. */
 export const BRAND_COLORS = { primary: '#58D6FF', secondary: '#9DEAFF' } as const
 
-// Section "base" objects carry defaults; cross-field rules live on the top-level schema so that
-// partial patches can be derived from the bases.
-export const AppearanceBase = z.object({
-  accentPrimary: hex.default(BRAND_COLORS.primary),
-  accentSecondary: hex.default(BRAND_COLORS.secondary)
-})
+/*
+ * Defaults are deliberately NOT expressed with `.default()`: in Zod 4, `.partial()` still applies
+ * defaults for absent keys, which would make a patch silently reset unrelated fields.
+ * Schemas validate; DEFAULT_SETTINGS supplies values.
+ */
+export const AppearanceShape = z.object({ accentPrimary: hex, accentSecondary: hex })
 
-export const JavaBase = z.object({
+export const JavaShape = z.object({
   /** Absolute path to a java executable, or null for automatic selection. */
-  path: z.string().max(1024).nullable().default(null),
-  minRamMb: z.number().int().min(128).max(1_048_576).default(512),
-  maxRamMb: z.number().int().min(256).max(1_048_576).default(4096),
-  jvmArgs: z.string().max(4000).default('')
+  path: z.string().max(1024).nullable(),
+  minRamMb: z.number().int().min(128).max(1_048_576),
+  maxRamMb: z.number().int().min(256).max(1_048_576),
+  jvmArgs: z.string().max(4000)
 })
 
-export const GameBase = z.object({
-  width: z.number().int().min(320).max(16_384).default(854),
-  height: z.number().int().min(240).max(16_384).default(480),
-  fullscreen: z.boolean().default(false)
+export const GameShape = z.object({
+  width: z.number().int().min(320).max(16_384),
+  height: z.number().int().min(240).max(16_384),
+  fullscreen: z.boolean()
 })
 
-export const DownloadsBase = z.object({
-  concurrency: z.number().int().min(1).max(16).default(4)
-})
+export const DownloadsShape = z.object({ concurrency: z.number().int().min(1).max(16) })
 
 export const SETTING_SECTIONS = {
-  appearance: AppearanceBase,
-  java: JavaBase,
-  game: GameBase,
-  downloads: DownloadsBase
+  appearance: AppearanceShape,
+  java: JavaShape,
+  game: GameShape,
+  downloads: DownloadsShape
 } as const
 
 export type SettingsSection = keyof typeof SETTING_SECTIONS
 
 export const SettingsSchema = z
-  .object({
-    appearance: AppearanceBase,
-    java: JavaBase,
-    game: GameBase,
-    downloads: DownloadsBase
-  })
+  .object({ appearance: AppearanceShape, java: JavaShape, game: GameShape, downloads: DownloadsShape })
   .superRefine((s, ctx) => {
     if (s.java.minRamMb > s.java.maxRamMb) {
       ctx.addIssue({ code: 'custom', path: ['java', 'minRamMb'], message: 'Minimum memory cannot exceed maximum memory' })
@@ -53,12 +46,19 @@ export const SettingsSchema = z
   })
 export type Settings = z.infer<typeof SettingsSchema>
 
+export const DEFAULT_SETTINGS: Settings = {
+  appearance: { accentPrimary: BRAND_COLORS.primary, accentSecondary: BRAND_COLORS.secondary },
+  java: { path: null, minRamMb: 512, maxRamMb: 4096, jvmArgs: '' },
+  game: { width: 854, height: 480, fullscreen: false },
+  downloads: { concurrency: 4 }
+}
+
 export const SettingsPatchSchema = z
   .object({
-    appearance: AppearanceBase.partial().strict(),
-    java: JavaBase.partial().strict(),
-    game: GameBase.partial().strict(),
-    downloads: DownloadsBase.partial().strict()
+    appearance: AppearanceShape.partial().strict(),
+    java: JavaShape.partial().strict(),
+    game: GameShape.partial().strict(),
+    downloads: DownloadsShape.partial().strict()
   })
   .partial()
   .strict()
