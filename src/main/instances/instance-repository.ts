@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { cp, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CreateInstanceSchema, InstanceNameSchema, type CreateInstanceInput, type Instance } from '@shared/instances'
+import { UserFacingError } from '../app/errors'
 import { log } from '../app/logger'
 import type { Database } from '../persistence/database'
 import type { DataLayout } from '../persistence/layout'
@@ -27,7 +28,7 @@ const toInstance = (r: Row): Instance => ({
   lastPlayedAt: r.last_played_at
 })
 
-export class InstanceNotFoundError extends Error {
+export class InstanceNotFoundError extends UserFacingError {
   constructor(id: string) {
     super(`Instance not found: ${id}`)
     this.name = 'InstanceNotFoundError'
@@ -82,7 +83,7 @@ export class InstanceRepository {
   async clone(id: string, name: unknown): Promise<Instance> {
     const clean = InstanceNameSchema.parse(name)
     const source = this.get(id)
-    if (this.isBusy(id)) throw new Error('Stop the game before cloning this instance')
+    if (this.isBusy(id)) throw new UserFacingError('Stop the game before cloning this instance')
     const newId = randomUUID()
     this.insert(newId, {
       name: clean,
@@ -109,7 +110,7 @@ export class InstanceRepository {
   /** Removes files first; the row is only deleted once the directory is gone, so a failure is retryable. */
   async delete(id: string): Promise<void> {
     this.get(id)
-    if (this.isBusy(id)) throw new Error('Stop the game before deleting this instance')
+    if (this.isBusy(id)) throw new UserFacingError('Stop the game before deleting this instance')
     await rm(instancePaths(this.layout, id).root, { recursive: true, force: true })
     this.db.prepare('DELETE FROM instances WHERE id = ?').run(id)
     log.info('instance.deleted', { id })
