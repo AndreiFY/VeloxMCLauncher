@@ -1,8 +1,11 @@
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { log } from './app/logger'
 import { hardenSession, hardenWindow } from './app/security'
 import { registerAppHandlers } from './ipc/app-handlers'
+import { registerDataHandlers } from './ipc/data-handlers'
+import { electronSecretCrypto } from './persistence/safe-storage'
+import { createServices, type Services } from './services'
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -42,15 +45,31 @@ if (!app.requestSingleInstanceLock()) {
     }
   })
 
+  let services: Services | null = null
+
   void app.whenReady().then(() => {
     hardenSession()
+    try {
+      services = createServices(app.getPath('userData'), electronSecretCrypto)
+    } catch (error) {
+      // Never continue with a broken data store: tell the user and exit.
+      log.error('startup.data_store_failed', { error: String(error) })
+      dialog.showErrorBox('VeloxMC Launcher cannot start', `Your launcher data could not be opened.
+
+${String(error)}`)
+      app.exit(1)
+      return
+    }
     registerAppHandlers()
+    registerDataHandlers(services)
     createWindow()
     log.info('app.ready', { version: app.getVersion(), platform: process.platform })
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
   })
+
+  app.on('will-quit', () => services?.dispose())
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
