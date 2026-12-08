@@ -4,3 +4,11 @@ dist/
 release/
 *.log
 .DS_Store
+.env
+.env.*
+*.pem
+*.key
+secrets.json
+*.db
+*.db-wal
+*.db-shm
