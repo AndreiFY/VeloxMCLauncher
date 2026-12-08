@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: { accentPrimary: BRAND_COLORS.primary, accentSecondary: BRAND_COLORS.secondary },
   java: { path: null, minRamMb: 512, maxRamMb: 4096, jvmArgs: '' },
   game: { width: 854, height: 480, fullscreen: false },
-  downloads: { concurrency: 4 }
+  downloads: { concurrency: 8 }
 }
 
 export const SettingsPatchSchema = z

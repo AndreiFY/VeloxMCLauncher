@@ -20,7 +20,7 @@ describe('SettingsStore', () => {
   it('defaults to the official brand colors', () => {
     const s = store.get()
     expect(s.appearance).toEqual({ accentPrimary: '#58D6FF', accentSecondary: '#9DEAFF' })
-    expect(s.downloads.concurrency).toBe(4)
+    expect(s.downloads.concurrency).toBe(8)
   })
 
   it('merges and persists patches, notifying listeners', () => {
