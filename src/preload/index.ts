@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { EVENT_CHANNELS, type VeloxApi } from '@shared/ipc'
+import { EVENT_CHANNELS } from '@shared/channels'
+import type { VeloxApi } from '@shared/ipc'
 import type { DownloadSnapshot } from '@shared/downloads'
 
 // One explicit method per channel. The renderer can never choose a channel name.
