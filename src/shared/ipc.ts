@@ -1,4 +1,14 @@
 import { z } from 'zod'
+import { DownloadSnapshotSchema, type DownloadSnapshot } from './downloads'
+import {
+  CloneInstanceSchema,
+  CreateInstanceSchema,
+  InstanceIdSchema,
+  InstanceSchema,
+  RenameInstanceSchema,
+  type Instance
+} from './instances'
+import { SettingsPatchSchema, SettingsSchema, type Settings, type SettingsPatch } from './settings'
 
 /**
  * Single source of truth for renderer <-> main communication.
@@ -46,8 +56,27 @@ export function isAllowedExternalUrl(value: string): boolean {
 
 export const ipcContract = {
   'app:getInfo': { input: z.undefined(), output: AppInfoSchema },
-  'app:openExternal': { input: ExternalUrlSchema, output: z.void() }
+  'app:openExternal': { input: ExternalUrlSchema, output: z.void() },
+
+  'settings:get': { input: z.undefined(), output: SettingsSchema },
+  'settings:update': { input: SettingsPatchSchema, output: SettingsSchema },
+
+  'downloads:list': { input: z.undefined(), output: z.array(DownloadSnapshotSchema) },
+  'downloads:pause': { input: z.uuid(), output: z.boolean() },
+  'downloads:resume': { input: z.uuid(), output: z.boolean() },
+  'downloads:cancel': { input: z.uuid(), output: z.boolean() },
+  'downloads:retry': { input: z.uuid(), output: z.boolean() },
+  'downloads:clearFinished': { input: z.undefined(), output: z.void() },
+
+  'instances:list': { input: z.undefined(), output: z.array(InstanceSchema) },
+  'instances:create': { input: CreateInstanceSchema, output: InstanceSchema },
+  'instances:rename': { input: RenameInstanceSchema, output: InstanceSchema },
+  'instances:clone': { input: CloneInstanceSchema, output: InstanceSchema },
+  'instances:delete': { input: InstanceIdSchema, output: z.void() }
 } as const
+
+/** Main -> renderer push events. */
+export const EVENT_CHANNELS = { downloadsChanged: 'downloads:changed' } as const
 
 export type IpcChannel = keyof typeof ipcContract
 export type IpcInput<C extends IpcChannel> = z.infer<(typeof ipcContract)[C]['input']>
@@ -59,10 +88,31 @@ export interface VeloxApi {
     getInfo(): Promise<AppInfo>
     openExternal(url: string): Promise<void>
   }
+  settings: {
+    get(): Promise<Settings>
+    update(patch: SettingsPatch): Promise<Settings>
+  }
+  downloads: {
+    list(): Promise<DownloadSnapshot[]>
+    pause(id: string): Promise<boolean>
+    resume(id: string): Promise<boolean>
+    cancel(id: string): Promise<boolean>
+    retry(id: string): Promise<boolean>
+    clearFinished(): Promise<void>
+    /** Subscribe to updates; returns an unsubscribe function. */
+    onChanged(listener: (downloads: DownloadSnapshot[]) => void): () => void
+  }
+  instances: {
+    list(): Promise<Instance[]>
+    create(input: { name: string; minecraftVersion: string; loader: Instance['loader']; loaderVersion?: string | null }): Promise<Instance>
+    rename(id: string, name: string): Promise<Instance>
+    clone(id: string, name: string): Promise<Instance>
+    delete(id: string): Promise<void>
+  }
 }
 
-/** Errors crossing IPC are reduced to this shape (no stack traces to the renderer). */
-export interface IpcErrorPayload {
-  code: 'VALIDATION' | 'FORBIDDEN' | 'INTERNAL'
-  message: string
-}
+/**
+ * Errors crossing IPC are reduced to `"<CODE>: <message>"` (no stack traces to the renderer).
+ * VALIDATION and USER messages are written by us and safe to display; INTERNAL is always generic.
+ */
+export type IpcErrorCode = 'VALIDATION' | 'FORBIDDEN' | 'USER' | 'INTERNAL'
