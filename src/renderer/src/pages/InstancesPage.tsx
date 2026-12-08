@@ -77,9 +77,9 @@ function CreateForm({ onCreated }: { onCreated: () => void }): ReactElement {
 function PrimaryAction({ phase, onPlay, onStop }: { phase: LaunchPhase | undefined; onPlay: () => void; onStop: () => void }): ReactElement {
   switch (phase) {
     case 'running': return <Button onClick={onStop}>Stop</Button>
-    case 'stopping': return <Button disabled>Stopping…</Button>
-    case 'preparing': case 'starting': return <Button disabled>Starting…</Button>
-    case 'installing': return <Button disabled>Installing…</Button>
+    case 'stopping': return <Button disabled>Stoppingâ€¦</Button>
+    case 'preparing': case 'starting': return <Button disabled>Startingâ€¦</Button>
+    case 'installing': return <Button disabled>Installingâ€¦</Button>
     default: return <Button variant="primary" onClick={onPlay}>Play</Button>
   }
 }

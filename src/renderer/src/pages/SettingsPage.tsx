@@ -70,7 +70,7 @@ function JavaDetector({ onUse }: { onUse: (path: string) => void }): ReactElemen
   return (
     <div className="stack">
       <div className="row">
-        <Button type="button" onClick={() => void detect()} disabled={busy}>{busy ? 'Detecting…' : 'Detect installed Java'}</Button>
+        <Button type="button" onClick={() => void detect()} disabled={busy}>{busy ? 'Detectingâ€¦' : 'Detect installed Java'}</Button>
         <small className="muted">Minecraft downloads the exact Java it needs automatically when this is left on Automatic.</small>
       </div>
       {error && <small className="text-danger" role="alert">{error}</small>}
@@ -79,7 +79,7 @@ function JavaDetector({ onUse }: { onUse: (path: string) => void }): ReactElemen
         <ul className="plain-list">
           {found.map((j) => (
             <li key={j.path}>
-              <strong>Java {j.major}</strong> <small className="muted">{j.vendor ?? 'unknown vendor'} · {j.version} · {j.path}</small>{' '}
+              <strong>Java {j.major}</strong> <small className="muted">{j.vendor ?? 'unknown vendor'} Â· {j.version} Â· {j.path}</small>{' '}
               <button type="button" className="link-btn" onClick={() => onUse(j.path)}>Use</button>
             </li>
           ))}

@@ -29,7 +29,7 @@ function Row({ d }: { d: DownloadSnapshot }): ReactElement {
           <strong>{d.label}</strong>
           <span className={`pill pill-${d.status}`}>{d.status}</span>
         </div>
-        <small className="muted">{d.fileName} · {d.host}</small>
+        <small className="muted">{[d.fileName, d.host].filter(Boolean).join(' · ')}</small>
         {(d.status === 'downloading' || d.status === 'paused' || d.status === 'verifying') && (
           <ProgressBar value={pct} label={`${d.label} progress`} />
         )}

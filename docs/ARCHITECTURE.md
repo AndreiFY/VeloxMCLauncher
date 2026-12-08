@@ -42,7 +42,7 @@ tmp/ logs/
   reset fields). Cross-field rules (min <= max memory) are checked on the merged result.
 - **Secrets**: `SecretVault` over `safeStorage` async API. If no OS-backed encryption exists (e.g. Linux
   "basic_text"), writes fail rather than degrade. No IPC exposes it.
-- **Downloads**: `DownloadManager` — queue with concurrency limit, HTTP Range resume, pause/cancel/retry,
+- **Downloads**: `DownloadManager` â€” queue with concurrency limit, HTTP Range resume, pause/cancel/retry,
   automatic retry of transient errors, SHA-1/256/512 verification, `.part` + atomic rename, dedupe by
   destination (a verified existing file is not re-downloaded), https-only host allowlist checked on *every*
   redirect hop, destinations confined to the data root.
