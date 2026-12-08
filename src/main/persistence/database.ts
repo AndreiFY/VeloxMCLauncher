@@ -33,7 +33,12 @@ function integrityOk(db: DatabaseSync): string | null {
 
 function openRaw(file: string): DatabaseSync {
   const db = new DatabaseSync(file)
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;')
+  try {
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;')
+  } catch (error) {
+    db.close() // otherwise the handle stays open and locks the file on Windows
+    throw error
+  }
   return db
 }
 
@@ -70,16 +75,23 @@ export function openDatabase(opts: OpenOptions): Database {
   mkdirSync(dirname(opts.file), { recursive: true })
   const existed = existsSync(opts.file)
 
-  let db = openRaw(opts.file)
-  if (existed) {
-    const bad = integrityOk(db)
-    if (bad) {
-      db.close()
-      log.error('db.corrupt', { file: opts.file, bad })
-      restoreFromBackup(opts.file, opts.backupDir, bad)
-      db = openRaw(opts.file)
-    }
+  let db: DatabaseSync | null = null
+  let corruption: string | null = null
+  try {
+    db = openRaw(opts.file)
+    if (existed) corruption = integrityOk(db)
+  } catch (error) {
+    // A file that is not a database at all fails on the first statement.
+    if (!existed) throw error
+    corruption = String(error)
   }
+  if (corruption) {
+    db?.close()
+    log.error('db.corrupt', { file: opts.file, corruption })
+    restoreFromBackup(opts.file, opts.backupDir, corruption)
+    db = openRaw(opts.file)
+  }
+  if (!db) throw new Error('Database failed to open')
 
   try {
     const pending = pendingMigrations(db, opts.migrations)
