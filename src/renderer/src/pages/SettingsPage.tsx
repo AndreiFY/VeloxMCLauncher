@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react'
 import type { AppInfo } from '@shared/ipc'
+import type { JavaInstall } from '@shared/java'
 import type { SettingsPatch } from '@shared/settings'
 import { useSettings } from '@/app/settings-context'
 import { BRAND } from '@/app/accent'
@@ -57,6 +58,37 @@ function AppearanceCard(): ReactElement {
   )
 }
 
+function JavaDetector({ onUse }: { onUse: (path: string) => void }): ReactElement {
+  const [found, setFound] = useState<JavaInstall[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const detect = async (): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try { setFound(await window.velox.java.list()) } catch (e) { setError(ipcErrorMessage(e)) } finally { setBusy(false) }
+  }
+  return (
+    <div className="stack">
+      <div className="row">
+        <Button type="button" onClick={() => void detect()} disabled={busy}>{busy ? 'Detecting…' : 'Detect installed Java'}</Button>
+        <small className="muted">Minecraft downloads the exact Java it needs automatically when this is left on Automatic.</small>
+      </div>
+      {error && <small className="text-danger" role="alert">{error}</small>}
+      {found && found.length === 0 && <small className="muted">No Java installation found on this computer.</small>}
+      {found && found.length > 0 && (
+        <ul className="plain-list">
+          {found.map((j) => (
+            <li key={j.path}>
+              <strong>Java {j.major}</strong> <small className="muted">{j.vendor ?? 'unknown vendor'} · {j.version} · {j.path}</small>{' '}
+              <button type="button" className="link-btn" onClick={() => onUse(j.path)}>Use</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function JavaCard(): ReactElement {
   const { settings } = useSettings()
   const { save, error, saved } = useSave()
@@ -76,6 +108,7 @@ function JavaCard(): ReactElement {
         <label className="field">Java executable (leave empty for automatic selection)
           <input className="input" value={path} onChange={(e) => setPath(e.target.value)} placeholder="Automatic" />
         </label>
+        <JavaDetector onUse={setPath} />
         <div className="row">
           <label className="field">Minimum memory (MB)
             <input className="input" type="number" min={128} value={min} onChange={(e) => setMin(e.target.value)} />
