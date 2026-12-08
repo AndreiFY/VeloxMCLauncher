@@ -1,5 +1,9 @@
 import { z } from 'zod'
+import { CreateOfflineAccountSchema, AccountSchema, type Account } from './accounts'
 import { DownloadSnapshotSchema, type DownloadSnapshot } from './downloads'
+import { JavaInstallSchema, type JavaInstall } from './java'
+import { ConsoleLinesSchema, LaunchStateSchema, type ConsoleLines, type LaunchState } from './launch'
+import { VersionListSchema, type VersionList } from './versions'
 import {
   CloneInstanceSchema,
   CreateInstanceSchema,
@@ -72,7 +76,21 @@ export const ipcContract = {
   'instances:create': { input: CreateInstanceSchema, output: InstanceSchema },
   'instances:rename': { input: RenameInstanceSchema, output: InstanceSchema },
   'instances:clone': { input: CloneInstanceSchema, output: InstanceSchema },
-  'instances:delete': { input: InstanceIdSchema, output: z.void() }
+  'instances:delete': { input: InstanceIdSchema, output: z.void() },
+  'instances:launch': { input: InstanceIdSchema, output: z.void() },
+  'instances:stop': { input: InstanceIdSchema, output: z.void() },
+  'instances:repair': { input: InstanceIdSchema, output: z.void() },
+
+  'launch:states': { input: z.undefined(), output: z.array(LaunchStateSchema) },
+  'console:get': { input: InstanceIdSchema, output: z.array(z.string()) },
+
+  'versions:list': { input: z.object({ refresh: z.boolean().optional() }), output: VersionListSchema },
+  'java:list': { input: z.undefined(), output: z.array(JavaInstallSchema) },
+
+  'accounts:list': { input: z.undefined(), output: z.array(AccountSchema) },
+  'accounts:createOffline': { input: CreateOfflineAccountSchema, output: AccountSchema },
+  'accounts:setActive': { input: z.uuid(), output: z.void() },
+  'accounts:remove': { input: z.uuid(), output: z.void() }
 } as const
 
 export { EVENT_CHANNELS } from './channels'
@@ -107,6 +125,28 @@ export interface VeloxApi {
     rename(id: string, name: string): Promise<Instance>
     clone(id: string, name: string): Promise<Instance>
     delete(id: string): Promise<void>
+    launch(id: string): Promise<void>
+    stop(id: string): Promise<void>
+    /** Re-download and hash-verify every game file. Progress appears in Downloads. */
+    repair(id: string): Promise<void>
+  }
+  launch: {
+    states(): Promise<LaunchState[]>
+    onChanged(listener: (states: LaunchState[]) => void): () => void
+    console(instanceId: string): Promise<string[]>
+    onConsoleLines(listener: (data: ConsoleLines) => void): () => void
+  }
+  versions: {
+    list(refresh?: boolean): Promise<VersionList>
+  }
+  java: {
+    list(): Promise<JavaInstall[]>
+  }
+  accounts: {
+    list(): Promise<Account[]>
+    createOffline(username: string): Promise<Account>
+    setActive(id: string): Promise<void>
+    remove(id: string): Promise<void>
   }
 }
 
