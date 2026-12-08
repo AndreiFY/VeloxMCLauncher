@@ -33,12 +33,13 @@ function Row({ d }: { d: DownloadSnapshot }): ReactElement {
         {(d.status === 'downloading' || d.status === 'paused' || d.status === 'verifying') && (
           <ProgressBar value={pct} label={`${d.label} progress`} />
         )}
+        {d.detail && d.status === 'downloading' && <small className="muted">{d.detail}</small>}
         {detail && <small className="muted">{detail}</small>}
         {d.error && <small className="text-danger" role="alert">{d.error}</small>}
       </div>
       <div className="dl-actions">
-        {d.status === 'downloading' && <Button onClick={() => void api.pause(d.id)}>Pause</Button>}
-        {d.status === 'paused' && <Button onClick={() => void api.resume(d.id)}>Resume</Button>}
+        {d.pausable && d.status === 'downloading' && <Button onClick={() => void api.pause(d.id)}>Pause</Button>}
+        {d.pausable && d.status === 'paused' && <Button onClick={() => void api.resume(d.id)}>Resume</Button>}
         {(d.status === 'queued' || d.status === 'downloading' || d.status === 'paused') && (
           <Button variant="ghost" onClick={() => void api.cancel(d.id)}>Cancel</Button>
         )}
