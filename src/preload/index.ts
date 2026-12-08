@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { EVENT_CHANNELS } from '@shared/channels'
 import type { VeloxApi } from '@shared/ipc'
 import type { DownloadSnapshot } from '@shared/downloads'
+import type { SignInEvent } from '@shared/accounts'
 import type { ConsoleLines, LaunchState } from '@shared/launch'
 
 /** The IpcRendererEvent is never handed to the renderer; returns an unsubscribe function. */
@@ -52,7 +53,11 @@ const api: VeloxApi = {
     list: () => ipcRenderer.invoke('accounts:list'),
     createOffline: (username) => ipcRenderer.invoke('accounts:createOffline', { username }),
     setActive: (id) => ipcRenderer.invoke('accounts:setActive', id),
-    remove: (id) => ipcRenderer.invoke('accounts:remove', id)
+    remove: (id) => ipcRenderer.invoke('accounts:remove', id),
+    microsoftStart: () => ipcRenderer.invoke('accounts:microsoftStart'),
+    microsoftCancel: (sessionId) => ipcRenderer.invoke('accounts:microsoftCancel', sessionId),
+    onSignIn: (listener) => subscribe<SignInEvent>(EVENT_CHANNELS.accountSignIn, listener),
+    skin: (id) => ipcRenderer.invoke('accounts:skin', id)
   }
 }
 
