@@ -50,7 +50,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     hardenSession()
     try {
-      services = createServices(app.getPath('userData'), electronSecretCrypto)
+      services = createServices(app.getPath('userData'), electronSecretCrypto, app.getVersion())
     } catch (error) {
       // Never continue with a broken data store: tell the user and exit.
       log.error('startup.data_store_failed', { error: String(error) })
