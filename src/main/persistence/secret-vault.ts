@@ -6,8 +6,9 @@ import { log } from '../app/logger'
 export interface SecretCrypto {
   /** False when no OS-backed encryption exists (e.g. Linux without a keyring). */
   isAvailable(): boolean
-  encrypt(plain: string): Buffer
-  decrypt(cipher: Buffer): string
+  encrypt(plain: string): Promise<Buffer>
+  /** `reEncrypt` is true when the OS asks for the value to be stored again (e.g. key rotation). */
+  decrypt(cipher: Buffer): Promise<{ plain: string; reEncrypt: boolean }>
 }
 
 export class SecretStorageUnavailableError extends Error {
@@ -37,20 +38,23 @@ export class SecretVault {
     return this.crypto.isAvailable()
   }
 
-  set(key: string, value: string): void {
+  async set(key: string, value: string): Promise<void> {
     this.requireAvailable()
-    const data = this.read()
-    data.entries[key] = this.crypto.encrypt(value).toString('base64')
+    const encrypted = await this.crypto.encrypt(value)
+    const data = this.read() // read after the await so concurrent sets do not clobber each other
+    data.entries[key] = encrypted.toString('base64')
     this.write(data)
   }
 
   /** Returns null if absent or undecryptable (e.g. different OS user); the latter is logged. */
-  get(key: string): string | null {
+  async get(key: string): Promise<string | null> {
     const encoded = this.read().entries[key]
     if (encoded === undefined) return null
     this.requireAvailable()
     try {
-      return this.crypto.decrypt(Buffer.from(encoded, 'base64'))
+      const { plain, reEncrypt } = await this.crypto.decrypt(Buffer.from(encoded, 'base64'))
+      if (reEncrypt) await this.set(key, plain)
+      return plain
     } catch (error) {
       log.error('vault.decrypt_failed', { key, error: String(error) })
       return null
