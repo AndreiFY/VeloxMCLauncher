@@ -1,5 +1,6 @@
 import { log } from '../app/logger'
 import {
+  DEFAULT_SETTINGS,
   SETTING_SECTIONS,
   SettingsPatchSchema,
   SettingsSchema,
@@ -27,7 +28,7 @@ export class SettingsStore {
     const parsed = SettingsSchema.safeParse(raw)
     if (parsed.success) return parsed.data
     log.warn('settings.invalid_combination_using_defaults', { issues: parsed.error.issues.length })
-    return SettingsSchema.parse({ appearance: {}, java: {}, game: {}, downloads: {} })
+    return structuredClone(DEFAULT_SETTINGS)
   }
 
   /** Validates the patch and the merged result, then persists atomically. Throws on invalid input. */
@@ -59,15 +60,17 @@ export class SettingsStore {
     return () => this.listeners.delete(listener)
   }
 
+  /** Stored section merged over defaults, so fields added in later versions get sane values. */
   private readSection(section: SettingsSection, json: string | undefined): unknown {
-    if (json === undefined) return {}
+    const defaults = DEFAULT_SETTINGS[section]
+    if (json === undefined) return defaults
     try {
-      const result = SETTING_SECTIONS[section].safeParse(JSON.parse(json))
+      const result = SETTING_SECTIONS[section].safeParse({ ...defaults, ...(JSON.parse(json) as object) })
       if (result.success) return result.data
       log.warn('settings.section_invalid_using_defaults', { section })
     } catch {
       log.warn('settings.section_unreadable_using_defaults', { section })
     }
-    return {}
+    return defaults
   }
 }
