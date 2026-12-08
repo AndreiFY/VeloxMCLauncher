@@ -161,6 +161,28 @@ describe('DownloadManager', () => {
     expect(mgr.list()[0]?.status).toBe('completed')
   })
 
+  it('cancel in the same tick as enqueue never starts the transfer', async () => {
+    slow = true
+    const { id, done } = mgr.enqueue(req('early.bin'))
+    expect(mgr.cancel(id)).toBe(true)
+    await expect(done).rejects.toThrow(/cancelled/)
+    await new Promise((r) => setTimeout(r, 150))
+    expect(hits.length).toBe(0)
+    expect(existsSync(join(root, 'early.bin.part'))).toBe(false)
+    expect(mgr.list()[0]?.status).toBe('cancelled')
+  })
+
+  it('pause in the same tick as enqueue holds the task, and resume then completes it', async () => {
+    const { id, done } = mgr.enqueue(req('earlyp.bin'))
+    expect(mgr.pause(id)).toBe(true)
+    await new Promise((r) => setTimeout(r, 150))
+    expect(mgr.list()[0]?.status).toBe('paused')
+    expect(hits.length).toBe(0)
+    expect(mgr.resume(id)).toBe(true)
+    await done
+    expect(readFileSync(join(root, 'earlyp.bin')).equals(BODY)).toBe(true)
+  })
+
   it('respects the concurrency limit', async () => {
     slow = true
     const ids = ['1', '2', '3', '4'].map((n) => mgr.enqueue(req(`q${n}.bin`)).id)
