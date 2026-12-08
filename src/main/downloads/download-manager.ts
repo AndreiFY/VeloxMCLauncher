@@ -66,7 +66,7 @@ export class DownloadManager {
   }
 
   list(): DownloadSnapshot[] {
-    return [...this.tasks.values()].map((t) => t.snapshot())
+    return [...this.tasks.values()].filter((t) => !t.request.hidden).map((t) => t.snapshot())
   }
 
   onChange(listener: Listener): () => void {
@@ -126,7 +126,7 @@ export class DownloadManager {
     if (this.byDestination.get(dedupeKey(t.destination)) !== t) return false
     t.status = 'queued'
     t.error = null
-    t.receivedBytes = 0
+    t.setReceived(0)
     t.attempts = 0
     t.stopReason = null
     t.skipped = false
@@ -155,6 +155,7 @@ export class DownloadManager {
       this.running.add(t)
       void this.run(t).finally(() => {
         this.running.delete(t)
+        if (t.request.hidden && FINISHED.includes(t.status)) this.forget(t)
         this.changed(true)
         this.pump()
       })
@@ -163,9 +164,11 @@ export class DownloadManager {
 
   private async run(t: DownloadTask): Promise<void> {
     try {
-      if (await this.alreadyPresent(t)) {
+      const presentSize = await this.alreadyPresent(t)
+      if (presentSize !== null) {
         t.skipped = true
-        t.receivedBytes = t.totalBytes ?? t.receivedBytes
+        t.totalBytes = presentSize
+        t.setReceived(presentSize)
         t.status = 'completed'
         this.changed(true)
         t.done.resolve()
@@ -223,19 +226,26 @@ export class DownloadManager {
     }
   }
 
+  /** Hidden tasks are owned by a job, which holds their outcome; drop them so thousands of files do not accumulate. */
+  private forget(t: DownloadTask): void {
+    this.tasks.delete(t.id)
+    if (this.byDestination.get(dedupeKey(t.destination)) === t) this.byDestination.delete(dedupeKey(t.destination))
+  }
+
   // ---- transfer -------------------------------------------------------------------------------
 
-  private async alreadyPresent(t: DownloadTask): Promise<boolean> {
+  /** Size of the verified file already on disk, or null if it must be downloaded. */
+  private async alreadyPresent(t: DownloadTask): Promise<number | null> {
     const info = await stat(t.destination).catch(() => null)
-    if (!info?.isFile()) return false
+    if (!info?.isFile()) return null
     const { hash, size } = t.request
-    if (size !== undefined && info.size !== size) return false
+    if (size !== undefined && info.size !== size) return null
     if (hash) {
       t.status = 'verifying'
       this.changed(true)
-      return matchesHash(t.destination, hash)
+      return (await matchesHash(t.destination, hash)) ? info.size : null
     }
-    return size !== undefined // size-only match is accepted; with no metadata we cannot trust it
+    return size !== undefined ? info.size : null // size-only match is accepted; with no metadata we cannot trust it
   }
 
   private async transfer(t: DownloadTask): Promise<void> {
@@ -277,7 +287,7 @@ export class DownloadManager {
     }
     if (!res.body) throw new DownloadHttpError('Empty response body', null, true)
 
-    t.receivedBytes = append ? offset : 0
+    t.setReceived(append ? offset : 0)
     const out = createWriteStream(t.partPath, { flags: append ? 'a' : 'w' })
     let writeError: Error | null = null
     out.on('error', (e) => { writeError = e })
@@ -288,7 +298,7 @@ export class DownloadManager {
         if (done) break
         if (writeError) throw writeError
         if (!out.write(value)) await once(out, 'drain')
-        t.receivedBytes += value.byteLength
+        t.setReceived(t.receivedBytes + value.byteLength)
         t.meter.add(value.byteLength)
         this.changed(false)
       }
@@ -322,7 +332,7 @@ export class DownloadManager {
   private async finishCancelled(t: DownloadTask): Promise<void> {
     await rm(t.partPath, { force: true }).catch(() => {})
     t.status = 'cancelled'
-    t.receivedBytes = 0
+    t.setReceived(0)
     t.done.reject(new Error('Download cancelled'))
     this.changed(true)
   }
