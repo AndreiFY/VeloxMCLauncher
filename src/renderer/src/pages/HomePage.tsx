@@ -22,7 +22,7 @@ export function HomePage(): ReactElement {
 
       <div className="grid">
         <Card title="Featured instance">
-          <EmptyState title="No instances yet">Instance creation arrives with the Minecraft engine.</EmptyState>
+          <EmptyState title="No instances yet">You can create instances now; launching them arrives with the Minecraft engine.</EmptyState>
         </Card>
         <Card title="Recently played">
           <EmptyState title="Nothing played yet" />
