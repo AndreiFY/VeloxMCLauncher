@@ -98,6 +98,7 @@ export class DownloadManager {
   resume(id: string): boolean {
     const t = this.tasks.get(id)
     if (!t || t.status !== 'paused') return false
+    t.stopReason = null
     t.status = 'queued'
     this.changed(true)
     this.pump()
@@ -153,6 +154,10 @@ export class DownloadManager {
       if (this.running.size >= this.concurrency) return
       if (t.status !== 'queued' || this.running.has(t)) continue
       this.running.add(t)
+      // Claim the task synchronously so a pause/cancel arriving before the first await is not lost.
+      t.status = 'downloading'
+      t.stopReason = null
+      t.abort = new AbortController()
       void this.run(t).finally(() => {
         this.running.delete(t)
         if (t.request.hidden && FINISHED.includes(t.status)) this.forget(t)
@@ -165,6 +170,7 @@ export class DownloadManager {
   private async run(t: DownloadTask): Promise<void> {
     try {
       const presentSize = await this.alreadyPresent(t)
+      if (await this.honourStop(t)) return
       if (presentSize !== null) {
         t.skipped = true
         t.totalBytes = presentSize
@@ -177,9 +183,8 @@ export class DownloadManager {
       }
       for (;;) {
         try {
+          if (await this.honourStop(t)) return
           t.status = 'downloading'
-          t.stopReason = null
-          t.abort = new AbortController()
           t.meter.reset()
           this.changed(true)
           await this.transfer(t)
@@ -190,28 +195,13 @@ export class DownloadManager {
           log.info('download.completed', { file: t.destination, bytes: t.receivedBytes })
           return
         } catch (error) {
-          if (t.stopReason === 'pause') {
-            t.status = 'paused'
-            return
-          }
-          if (t.stopReason === 'cancel') {
-            await this.finishCancelled(t)
-            return
-          }
+          if (await this.honourStop(t)) return
           const retryable = error instanceof DownloadHttpError && error.retryable
           if (retryable && t.attempts < (this.opts.maxRetries ?? 2)) {
             t.attempts++
             log.warn('download.retrying', { file: t.destination, attempt: t.attempts, error: String(error) })
             await this.sleep(t, (this.opts.retryDelayMs ?? 500) * 2 ** (t.attempts - 1))
-            // A pause/cancel during backoff aborts the sleep; honour it instead of starting another attempt.
-            if (t.stopReason === 'pause') {
-              t.status = 'paused'
-              return
-            }
-            if (t.stopReason === 'cancel') {
-              await this.finishCancelled(t)
-              return
-            }
+            // A pause/cancel during backoff aborts the sleep; the loop top honours it.
             continue
           }
           throw error
@@ -230,6 +220,20 @@ export class DownloadManager {
   private forget(t: DownloadTask): void {
     this.tasks.delete(t.id)
     if (this.byDestination.get(dedupeKey(t.destination)) === t) this.byDestination.delete(dedupeKey(t.destination))
+  }
+
+  /** Applies a pending pause/cancel request. Returns true if the task stopped. */
+  private async honourStop(t: DownloadTask): Promise<boolean> {
+    if (t.stopReason === 'pause') {
+      t.status = 'paused'
+      this.changed(true)
+      return true
+    }
+    if (t.stopReason === 'cancel') {
+      await this.finishCancelled(t)
+      return true
+    }
+    return false
   }
 
   // ---- transfer -------------------------------------------------------------------------------
