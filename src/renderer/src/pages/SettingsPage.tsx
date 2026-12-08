@@ -58,6 +58,32 @@ function AppearanceCard(): ReactElement {
   )
 }
 
+function MicrosoftCard(): ReactElement {
+  const { settings } = useSettings()
+  const { save, error, saved } = useSave()
+  const current = settings.accounts.microsoftClientId
+  const [value, setValue] = useState(current ?? '')
+  const open = (url: string): void => void window.velox.app.openExternal(url)
+  return (
+    <Card title="Microsoft sign-in">
+      <p className="muted">
+        Microsoft sign-in needs an Azure application (client) ID that <strong>Mojang has approved</strong> for Minecraft.
+        Without approval the final step is rejected. This is an identifier, not a secret. See docs/MICROSOFT_AUTH.md for the steps.
+      </p>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); void save({ accounts: { microsoftClientId: value.trim() === '' ? null : value.trim() } }) }}>
+        <label className="field">Application (client) ID
+          <input className="input" value={value} onChange={(e) => setValue(e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" spellCheck={false} />
+        </label>
+        <div className="row">
+          <Button variant="primary" type="submit">Save</Button>
+          <Button type="button" onClick={() => open('https://aka.ms/mce-reviewappid')}>Request Mojang approval</Button>
+          <Status error={error} saved={saved} />
+        </div>
+      </form>
+    </Card>
+  )
+}
+
 function JavaDetector({ onUse }: { onUse: (path: string) => void }): ReactElement {
   const [found, setFound] = useState<JavaInstall[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -204,6 +230,7 @@ export function SettingsPage(): ReactElement {
         <AppearanceCard />
         <JavaCard />
         <GameCard />
+        <MicrosoftCard />
         <DownloadsCard />
         <AboutCard />
       </div>
