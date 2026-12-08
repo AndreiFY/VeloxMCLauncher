@@ -111,14 +111,14 @@ export class MicrosoftAuthService {
    * Fresh Minecraft credentials for launching. Uses the in-memory token while valid, otherwise refreshes
    * (single-flight per account). A rejected refresh token flags the account instead of deleting it.
    */
-  getLaunchCredentials(accountId: string): Promise<LaunchCredentials> {
+  async getLaunchCredentials(accountId: string): Promise<LaunchCredentials> {
     const account = this.d.accounts.get(accountId)
     if (account.type !== 'microsoft') throw new UserFacingError('Not a Microsoft account')
     if (account.needsSignIn) throw new MicrosoftAuthError('Your Microsoft session expired. Sign in again on the Accounts page.', 'reauth')
 
     const cached = this.cache.get(accountId)
     if (cached && cached.expiresAt - EXPIRY_MARGIN_MS > this.now()) {
-      return Promise.resolve({ accessToken: cached.accessToken, name: cached.profile.name, uuid: cached.profile.uuid })
+      return { accessToken: cached.accessToken, name: cached.profile.name, uuid: cached.profile.uuid }
     }
     const running = this.inflight.get(accountId)
     if (running) return running
