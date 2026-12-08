@@ -5,5 +5,6 @@
 export const EVENT_CHANNELS = {
   downloadsChanged: 'downloads:changed',
   launchChanged: 'launch:changed',
-  consoleLines: 'console:lines'
+  consoleLines: 'console:lines',
+  accountSignIn: 'accounts:signin'
 } as const
