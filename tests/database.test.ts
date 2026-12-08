@@ -11,6 +11,7 @@ let dir: string
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'velox-db-')) })
 afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
 
+const N = migrations.length
 const opts = (m: readonly Migration[] = migrations) => ({ file: join(dir, 'a.db'), backupDir: join(dir, 'bk'), migrations: m })
 
 describe('database', () => {
@@ -23,25 +24,25 @@ describe('database', () => {
 
   it('takes a backup before migrating an existing database and applies the new migration', () => {
     openDatabase(opts()).close()
-    const v2: Migration = { version: 2, name: 'extra', up: (db) => db.exec('CREATE TABLE extra (a TEXT) STRICT') }
+    const v2: Migration = { version: N + 1, name: 'extra', up: (db) => db.exec('CREATE TABLE extra (a TEXT) STRICT') }
     const db = openDatabase(opts([...migrations, v2]))
-    expect(currentVersion(db)).toBe(2)
-    expect(readdirSync(join(dir, 'bk')).some((f) => f.includes('pre-migration-v1'))).toBe(true)
+    expect(currentVersion(db)).toBe(N + 1)
+    expect(readdirSync(join(dir, 'bk')).some((f) => f.includes(`pre-migration-v${N}`))).toBe(true)
     db.close()
   })
 
   it('rolls back a failing migration and leaves the version unchanged', () => {
     openDatabase(opts()).close()
-    const bad: Migration = { version: 2, name: 'bad', up: (db) => { db.exec('CREATE TABLE half (a TEXT)'); throw new Error('boom') } }
+    const bad: Migration = { version: N + 1, name: 'bad', up: (db) => { db.exec('CREATE TABLE half (a TEXT)'); throw new Error('boom') } }
     expect(() => openDatabase(opts([...migrations, bad]))).toThrow(MigrationError)
     const db = openDatabase(opts())
-    expect(currentVersion(db)).toBe(1)
+    expect(currentVersion(db)).toBe(N)
     expect(() => db.prepare('SELECT * FROM half').all()).toThrow()
     db.close()
   })
 
   it('refuses a database newer than the launcher supports', () => {
-    const v2: Migration = { version: 2, name: 'x', up: () => {} }
+    const v2: Migration = { version: N + 1, name: 'x', up: () => {} }
     openDatabase(opts([...migrations, v2])).close()
     expect(() => openDatabase(opts())).toThrow(/newer than this launcher/)
   })
