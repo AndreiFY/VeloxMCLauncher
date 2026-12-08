@@ -1,5 +1,5 @@
 # VeloxMC Launcher
-Universal Minecraft launcher (work in progress — Phase 1: foundation).
+Universal Minecraft launcher (work in progress — Phase 2: local infrastructure).
 
     npm install
     node node_modules/electron/install.js   # if the Electron binary is missing
