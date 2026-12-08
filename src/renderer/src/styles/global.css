@@ -91,4 +91,9 @@ button, input { font: inherit; }
 .console .row { justify-content: space-between; align-items: center; }
 .console pre { margin: 0; height: 280px; overflow: auto; background: #0a0c0f; border-radius: 8px; padding: 10px; font: 12px/1.45 ui-monospace, 'Cascadia Mono', Consolas, monospace; white-space: pre-wrap; word-break: break-word; color: #cfd6df; }
 
+
+.device-code { font: 700 28px/1.2 ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: .18em; padding: 14px 18px; width: fit-content; background: var(--bg-elev-2); border: 1px solid var(--accent); border-radius: 10px; color: var(--accent-2); user-select: all; }
+.skin-face, .skin-fallback { border-radius: 8px; image-rendering: pixelated; flex: none; }
+.skin-fallback { display: grid; place-items: center; background: var(--bg-elev-2); border: 1px solid var(--border); color: var(--text-2); font-weight: 700; }
+
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
