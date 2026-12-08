@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
 import { ACTIVE_PHASES, type LaunchPhase, type LaunchState } from '@shared/launch'
 import { log } from '../app/logger'
+import { Log4jLineParser } from './log4j-format'
 
 const MAX_LINES = 5000
 const MAX_LINE_LENGTH = 8000
@@ -114,18 +115,23 @@ export class GameProcessManager {
   private pipe(instanceId: string, stream: NodeJS.ReadableStream | null): void {
     if (!stream) return
     const decoder = new StringDecoder('utf8')
+    const parser = new Log4jLineParser()
+    const push = (line: string): void => {
+      for (const out of parser.feed(line)) this.pushLine(instanceId, out)
+    }
     let carry = ''
     const feed = (text: string): void => {
       carry += text
       const parts = carry.split(/\r?\n/)
       carry = parts.pop() ?? ''
-      for (const line of parts) this.pushLine(instanceId, line)
+      for (const line of parts) push(line)
     }
     stream.on('data', (chunk: Buffer) => feed(decoder.write(chunk)))
     stream.on('end', () => {
       feed(decoder.end())
-      if (carry) this.pushLine(instanceId, carry)
+      if (carry) push(carry)
       carry = ''
+      for (const out of parser.flush()) this.pushLine(instanceId, out)
     })
   }
 
