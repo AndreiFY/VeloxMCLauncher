@@ -6,6 +6,7 @@ import { HomePage } from '@/pages/HomePage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { InstancesPage } from '@/pages/InstancesPage'
 import { DownloadsPage } from '@/pages/DownloadsPage'
+import { AccountsPage } from '@/pages/AccountsPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { PLACEHOLDERS } from '@/pages/placeholders'
 
@@ -33,6 +34,7 @@ export function App(): ReactElement {
           <Route path="/" element={<HomePage />} />
           <Route path="/instances" element={<InstancesPage />} />
           <Route path="/downloads" element={<DownloadsPage />} />
+          <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           {PLACEHOLDERS.map((p) => (
             <Route key={p.path} path={p.path} element={<PlaceholderPage {...p} />} />
