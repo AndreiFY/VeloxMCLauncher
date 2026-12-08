@@ -75,8 +75,7 @@ export const ipcContract = {
   'instances:delete': { input: InstanceIdSchema, output: z.void() }
 } as const
 
-/** Main -> renderer push events. */
-export const EVENT_CHANNELS = { downloadsChanged: 'downloads:changed' } as const
+export { EVENT_CHANNELS } from './channels'
 
 export type IpcChannel = keyof typeof ipcContract
 export type IpcInput<C extends IpcChannel> = z.infer<(typeof ipcContract)[C]['input']>
