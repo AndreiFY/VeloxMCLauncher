@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react'
 import { LOADERS, type Instance } from '@shared/instances'
+import type { LaunchPhase } from '@shared/launch'
 import type { VersionList } from '@shared/versions'
 import { ConsolePanel } from '@/components/ConsolePanel'
 import { Button, Card, EmptyState, ErrorState, PageHeader, Spinner } from '@/components/ui'
@@ -73,6 +74,16 @@ function CreateForm({ onCreated }: { onCreated: () => void }): ReactElement {
   )
 }
 
+function PrimaryAction({ phase, onPlay, onStop }: { phase: LaunchPhase | undefined; onPlay: () => void; onStop: () => void }): ReactElement {
+  switch (phase) {
+    case 'running': return <Button onClick={onStop}>Stop</Button>
+    case 'stopping': return <Button disabled>Stopping…</Button>
+    case 'preparing': case 'starting': return <Button disabled>Starting…</Button>
+    case 'installing': return <Button disabled>Installing…</Button>
+    default: return <Button variant="primary" onClick={onPlay}>Play</Button>
+  }
+}
+
 function InstanceRow({ i, onChanged }: { i: Instance; onChanged: () => void }): ReactElement {
   const states = useLaunchStates()
   const state = states.get(i.id)
@@ -108,13 +119,11 @@ function InstanceRow({ i, onChanged }: { i: Instance; onChanged: () => void }): 
           {error && <small className="text-danger" role="alert">{error}</small>}
         </div>
         <div className="dl-actions">
-          {active && state?.phase !== 'stopping' && state?.phase !== 'preparing' && state?.phase !== 'installing' && state?.phase !== 'starting'
-            ? <Button onClick={() => void run(() => window.velox.instances.stop(i.id), false)}>Stop</Button>
-            : state?.phase === 'stopping'
-              ? <Button disabled>Stoppingâ€¦</Button>
-              : active
-                ? <Button disabled>{state?.phase === 'installing' ? 'Installingâ€¦' : 'Startingâ€¦'}</Button>
-                : <Button variant="primary" onClick={() => { setShowConsole(true); void run(() => window.velox.instances.launch(i.id), false) }}>Play</Button>}
+          <PrimaryAction
+            phase={state?.phase}
+            onPlay={() => { setShowConsole(true); void run(() => window.velox.instances.launch(i.id), false) }}
+            onStop={() => void run(() => window.velox.instances.stop(i.id), false)}
+          />
           <Button variant="ghost" onClick={() => setShowConsole((v) => !v)}>{showConsole ? 'Hide console' : 'Console'}</Button>
           <Button disabled={active} onClick={() => { const n = ask('New name', i.name); if (n !== null) void run(() => window.velox.instances.rename(i.id, n)) }}>Rename</Button>
           <Button disabled={active} onClick={() => { const n = ask('Name for the copy', `${i.name} copy`); if (n !== null) void run(() => window.velox.instances.clone(i.id, n)) }}>Clone</Button>
