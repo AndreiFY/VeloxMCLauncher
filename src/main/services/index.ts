@@ -1,5 +1,9 @@
 import { join } from 'node:path'
 import { AccountRepository } from '../accounts/account-repository'
+import { AUTH_HOSTS, MS_ENDPOINTS } from '../auth/microsoft/endpoints'
+import { createAuthHttp } from '../auth/microsoft/http'
+import { MicrosoftAuthService } from '../auth/microsoft/microsoft-auth-service'
+import { SkinService } from '../auth/microsoft/skin-service'
 import { DownloadManager } from '../downloads/download-manager'
 import { createUrlPolicy } from '../downloads/url-policy'
 import { InstanceRepository } from '../instances/instance-repository'
@@ -28,6 +32,8 @@ export interface Services {
   installer: MinecraftInstaller
   java: JavaService
   accounts: AccountRepository
+  microsoft: MicrosoftAuthService
+  skins: SkinService
   instances: InstanceRepository
   processes: GameProcessManager
   launch: LaunchService
@@ -53,12 +59,21 @@ export function createServices(dataRoot: string, crypto: SecretCrypto, appVersio
 
   const processes = new GameProcessManager()
   const accounts = new AccountRepository(db)
+  const authHttp = createAuthHttp({ policy: createUrlPolicy(AUTH_HOSTS), userAgent: `VeloxMCLauncher/${appVersion}` })
+  const microsoft = new MicrosoftAuthService({
+    http: authHttp,
+    endpoints: MS_ENDPOINTS,
+    vault,
+    accounts,
+    getClientId: () => settings.get().accounts.microsoftClientId
+  })
+  const skins = new SkinService(authHttp, accounts)
   // Running instances cannot be deleted or cloned.
   const instances = new InstanceRepository(db, layout, (id) => processes.isActive(id))
-  const launch = new LaunchService({ layout, instances, accounts, settings, installer, java, processes })
+  const launch = new LaunchService({ layout, instances, accounts, settings, installer, java, processes, microsoft })
 
   return {
-    layout, db, settings, vault, downloads, jobs, manifest, installer, java, accounts, instances, processes, launch,
+    layout, db, settings, vault, downloads, jobs, manifest, installer, java, accounts, microsoft, skins, instances, processes, launch,
     dispose: () => {
       processes.stopAll()
       db.close()
