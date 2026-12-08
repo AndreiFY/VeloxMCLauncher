@@ -11,9 +11,20 @@ interface Row {
   uuid: string
   active: number
   created_at: number
+  needs_signin: number
+  skin_url: string | null
 }
 
-const toAccount = (r: Row): Account => ({ id: r.id, type: r.type, username: r.username, uuid: r.uuid, active: r.active === 1, createdAt: r.created_at })
+const toAccount = (r: Row): Account => ({
+  id: r.id,
+  type: r.type,
+  username: r.username,
+  uuid: r.uuid,
+  active: r.active === 1,
+  createdAt: r.created_at,
+  needsSignIn: r.needs_signin === 1,
+  hasSkin: r.skin_url !== null
+})
 
 /**
  * The UUID Minecraft servers in offline mode derive for a name: name-based (v3) UUID of
@@ -53,6 +64,34 @@ export class AccountRepository {
     }
     log.info('account.offline_created', { id })
     return this.get(id)
+  }
+
+  /**
+   * Adds the Microsoft account for this Minecraft profile, or refreshes the existing one (new name/skin,
+   * sign-in required flag cleared). The first account ever added becomes active.
+   */
+  upsertMicrosoft(profile: { uuid: string; username: string; skinUrl: string | null }): Account {
+    const existing = this.db.prepare("SELECT id FROM accounts WHERE type = 'microsoft' AND uuid = ?").get(profile.uuid) as { id: string } | undefined
+    if (existing) {
+      this.db.prepare('UPDATE accounts SET username = ?, skin_url = ?, needs_signin = 0 WHERE id = ?').run(profile.username, profile.skinUrl, existing.id)
+      return this.get(existing.id)
+    }
+    const id = randomUUID()
+    this.db
+      .prepare('INSERT INTO accounts (id, type, username, uuid, active, created_at, skin_url) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, 'microsoft', profile.username, profile.uuid, this.list().length === 0 ? 1 : 0, Date.now(), profile.skinUrl)
+    log.info('account.microsoft_added', { id })
+    return this.get(id)
+  }
+
+  setNeedsSignIn(id: string, value: boolean): void {
+    this.db.prepare('UPDATE accounts SET needs_signin = ? WHERE id = ?').run(value ? 1 : 0, id)
+  }
+
+  /** The stored skin texture URL (https only; fetched by the main process, never by the renderer). */
+  getSkinUrl(id: string): string | null {
+    const row = this.db.prepare('SELECT skin_url FROM accounts WHERE id = ?').get(id) as { skin_url: string | null } | undefined
+    return row?.skin_url ?? null
   }
 
   setActive(id: string): void {
