@@ -36,6 +36,7 @@ export const EXTERNAL_HOST_ALLOWLIST = [
   'modrinth.com',
   'curseforge.com',
   'minecraft.net',
+  'aka.ms',
   'microsoft.com',
   'github.com'
 ] as const
